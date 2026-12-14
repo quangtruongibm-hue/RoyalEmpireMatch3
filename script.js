@@ -865,42 +865,22 @@ document.addEventListener('DOMContentLoaded', async () => {
   // =========================================================
   const playersCollection = db.collection('players');
   const fcmCampaignsCollection = db.collection('fcm_campaigns');
-  const ADMIN_BACKEND_URLS = {
-  getAdminPlayers: 'https://getadminplayers-jukdmpozia-uc.a.run.app',
-  sendFcmNotification: 'https://sendfcmnotification-jukdmpozia-uc.a.run.app',
-  getFcmHistory: 'https://getfcmhistory-jukdmpozia-uc.a.run.app'
-};
+  const FCM_BACKEND_BASE = 'https://us-central1-royal-empire-match-3.cloudfunctions.net';
+  const FCM_BACKEND_URL = `${FCM_BACKEND_BASE}/sendFcmNotification`;
 
-const FCM_BACKEND_URL = ADMIN_BACKEND_URLS.sendFcmNotification;
-
- async function adminBackendPost(functionName, payload = {}) {
-  const user = auth.currentUser;
-  if (!user) throw new Error('Bạn cần đăng nhập Admin.');
-
-  const endpoint = ADMIN_BACKEND_URLS[functionName];
-  if (!endpoint) {
-    throw new Error(`Chưa cấu hình URL: ${functionName}`);
+  async function adminBackendPost(functionName, payload = {}) {
+    const user = auth.currentUser;
+    if (!user) throw new Error('Bạn cần đăng nhập Admin.');
+    const idToken = await user.getIdToken(true);
+    const response = await fetch(`${FCM_BACKEND_BASE}/${functionName}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${idToken}` },
+      body: JSON.stringify(payload)
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || `Backend HTTP ${response.status}`);
+    return result;
   }
-
-  const idToken = await user.getIdToken(true);
-
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${idToken}`
-    },
-    body: JSON.stringify(payload)
-  });
-
-  const result = await response.json().catch(() => ({}));
-
-  if (!response.ok) {
-    throw new Error(result.error || `Backend HTTP ${response.status}`);
-  }
-
-  return result;
-}
   let playersCache = [];
   let filteredPlayersCache = [];
   let playersLoaded = false;
